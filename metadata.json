@@ -1,0 +1,6 @@
+{
+  "name": "NEXORA AI",
+  "description": "Beyond Conversations. Beyond Imagination. Full-stack multimodal AI workspace powered by Google Gemini and Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

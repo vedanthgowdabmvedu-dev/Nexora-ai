@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-void: #0b0b10;
+  --color-surface: #11121a;
+  --color-surface-low: #141622;
+  --color-surface-container: #1a1c26;
+  --color-surface-high: #252836;
+  --color-surface-highest: #343745;
+
+  --color-neon-purple: #b44dff;
+  --color-primary: #7e22ce;
+  --color-primary-container: #3b0764;
+  --color-on-primary-container: #f3e8ff;
+
+  --color-cyan: #00f0ff;
+  --color-secondary: #00b8c4;
+  --color-secondary-container: #08333a;
+
+  --color-electric-pink: #ff2ed1;
+  --color-error: #ff4d6d;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+
+  --color-on-surface: #f9fafb;
+  --color-on-surface-variant: #9ca3af;
+  --color-outline: #4a4f5f;
+  --color-outline-variant: #2a2d3d;
+
+  --font-display: "Alata", sans-serif;
+  --font-headline: "Alata", sans-serif;
+  --font-body: "Instrument Sans", sans-serif;
+  --font-code: "Red Hat Mono", monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-void);
+    color: var(--color-on-surface);
+    scroll-behavior: smooth;
+  }
+
+  html:not(.dark) {
+    --color-void: #f5f6fa;
+    --color-surface: #ffffff;
+    --color-surface-low: #f0f2f8;
+    --color-surface-container: #e9ecf4;
+    --color-surface-high: #dfe4f0;
+    --color-surface-highest: #cfd6e6;
+    --color-on-surface: #0f172a;
+    --color-on-surface-variant: #475569;
+    --color-outline: #94a3b8;
+    --color-outline-variant: #cbd5e1;
+    --color-secondary: #0e7490;
+    --color-cyan: #0891b2;
+    --color-secondary-container: #cffafe;
+    --color-primary-container: #ede9fe;
+    --color-on-primary-container: #4c1d95;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--color-void);
+    color: var(--color-on-surface);
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .surface-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-outline-variant);
+  }
+
+  .glass-surface {
+    background-color: color-mix(in srgb, var(--color-surface-container) 82%, transparent);
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--color-outline-variant);
+  }
+
+  .neon-gradient {
+    background-image: linear-gradient(125deg, #581c87 0%, #7e22ce 50%, #a855f7 100%);
+  }
+
+  .neon-gradient:hover {
+    background-image: linear-gradient(125deg, #6b21a8 0%, #9333ea 50%, #b44dff 100%);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-outline-variant);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary);
+}

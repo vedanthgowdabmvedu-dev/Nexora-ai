@@ -1,0 +1,275 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'email', 'plan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'email', 'photoURL', 'plan', 'focusArea', 'onboardingCompleted', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.email, 0, 254)
+        && isValidOptionalString(data, 'photoURL', 2048)
+        && data.plan in ['free', 'pro', 'ultra']
+        && isValidOptionalString(data, 'focusArea', 80)
+        && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreferences(data) {
+      return data.keys().hasAll(['userId', 'theme', 'emailNotifications', 'saveHistory', 'defaultModel', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'theme', 'emailNotifications', 'saveHistory', 'defaultModel', 'thinkingLevel', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.theme in ['dark', 'light', 'system']
+        && data.emailNotifications is bool
+        && data.saveHistory is bool
+        && isValidString(data.defaultModel, 1, 80)
+        && (!('thinkingLevel' in data) || data.thinkingLevel in ['low', 'medium', 'high'])
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll(['userId', 'title', 'modelId', 'tool', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'modelId', 'tool', 'projectId', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.modelId, 1, 80)
+        && data.tool in ['chat', 'code', 'writer', 'study', 'document', 'vision', 'brainstorm']
+        && (!('projectId' in data) || data.projectId == null || isValidId(data.projectId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['userId', 'conversationId', 'role', 'content', 'attachmentNames', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'conversationId', 'role', 'content', 'attachmentNames', 'createdAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidId(data.conversationId)
+        && data.role in ['user', 'model']
+        && isValidString(data.content, 1, 64000)
+        && data.attachmentNames is list
+        && data.attachmentNames.size() <= 5
+        && (data.attachmentNames.size() == 0 || (data.attachmentNames[0] is string && data.attachmentNames[0].size() <= 240))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['userId', 'name', 'description', 'modelId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'description', 'modelId', 'systemPrompt', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidString(data.name, 1, 120)
+        && isValidString(data.description, 0, 600)
+        && isValidString(data.modelId, 1, 80)
+        && isValidOptionalString(data, 'systemPrompt', 4000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUploadedFile(data) {
+      return data.keys().hasAll(['userId', 'fileName', 'mimeType', 'size', 'downloadURL', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'fileName', 'mimeType', 'size', 'downloadURL', 'createdAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidString(data.fileName, 1, 240)
+        && isValidString(data.mimeType, 3, 120)
+        && data.size is number && data.size > 0 && data.size <= 26214400
+        && isValidString(data.downloadURL, 1, 2048)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUsageRecord(data) {
+      return data.keys().hasAll(['userId', 'date', 'count', 'lastAction', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'date', 'count', 'lastAction', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidString(data.date, 10, 10)
+        && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.count is number && data.count >= 1 && data.count <= 10000
+        && isValidString(data.lastAction, 1, 40)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['userId', 'subject', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'subject', 'message', 'status', 'createdAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidString(data.subject, 3, 160)
+        && isValidString(data.message, 10, 4000)
+        && data.status in ['open', 'resolved']
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().plan == 'free'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().plan == existing().plan
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'focusArea', 'onboardingCompleted', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /preferences/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidPreferences(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidPreferences(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'emailNotifications', 'saveHistory', 'defaultModel', 'thinkingLevel', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'modelId', 'projectId', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(conversationId) && existing().userId == request.auth.uid;
+    }
+
+    match /messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(messageId)
+        && isValidMessage(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/conversations/$(incoming().conversationId))
+        && get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(messageId) && existing().userId == request.auth.uid;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'modelId', 'systemPrompt', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(projectId) && existing().userId == request.auth.uid;
+    }
+
+    match /uploaded_files/{fileId} {
+      allow get: if isSignedIn() && isValidId(fileId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(fileId)
+        && isValidUploadedFile(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(fileId) && existing().userId == request.auth.uid;
+    }
+
+    match /usage_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && recordId.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(recordId)
+        && isValidUsageRecord(incoming())
+        && recordId == request.auth.uid + '_' + incoming().date
+        && incoming().count == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(recordId)
+        && isValidUsageRecord(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().date == existing().date
+        && incoming().count == existing().count + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'lastAction', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(ticketId)
+        && isValidSupportTicket(incoming())
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(ticketId) && existing().userId == request.auth.uid;
+    }
+  }
+}
